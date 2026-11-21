@@ -10,6 +10,7 @@
 | 流量 | 出口 |
 |------|------|
 | Claude / Anthropic、ChatGPT / OpenAI（含侧信道） | **第二跳**（挂了 → 断连，不漏真实 IP / 机场 IP） |
+| Google（含 YouTube、Antigravity、Gmail、Gemini、Google Cloud） | **第二跳** |
 | 内网 + 国内常用站 | **DIRECT** |
 | 其余境外 | **第一跳机场** |
 
@@ -167,7 +168,7 @@ output/<第二跳出口IP>_<属地>_full-chain-auto.yaml # --preset full-chain-a
 # 便携版：指定内核文件，不能指向 Clash for Windows.exe 主程序
 $env:CFW_BIN = 'D:\Apps\Clash for Windows\resources\static\files\win\x64\clash-win64.exe'
 
-# 默认分流：AI 经两跳，国内直连，其余走机场
+# 默认分流：AI 和 Google 经两跳，国内直连，其余走机场
 uv run python -m chain_builder --target cfw
 
 # 全链 / 自动第一跳
@@ -202,6 +203,7 @@ output/<IP>_<属地>_full-chain-auto_cfw.yaml
 | 链式 DNS | Cloudflare DoH 经本机原生 TCP 隧道 → CHAIN → `1.1.1.1:443`，保留 TLS 证书校验；每条策略使用单个解析器 |
 | 引导 DNS | 第一跳服务器域名用独立的直接 DoH 策略，避免全链 DNS 循环；普通分流 DNS 使用 `doh.pub` |
 | GEOSITE | 生成时获取 MetaCubeX 的域名列表并展开，缓存到 `.cache/cfw-geosite/`；最终 YAML 不依赖运行时下载这些列表 |
+| GEOIP,GOOGLE | 生成时展开 MetaCubeX 的 Google IPv4 / IPv6 列表，缓存到 `.cache/cfw-geoip/` |
 | 进程和嗅探 | 保留精确进程名；无法保留进程通配符、进程路径正则和 mihomo sniffer，生成时提示覆盖差异 |
 | UDP | 旧 relay 不支持 UDP；链路仅支持 TCP，无法转发 QUIC / UDP 应用 |
 
@@ -254,6 +256,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 | `private-direct` | 内网 / LAN → DIRECT |
 | `anthropic` + `anthropic-sidechannel` | Claude 一方域名 + 官方侧信道 → CHAIN（第二跳） |
 | `openai` + `openai-sidechannel` | OpenAI / ChatGPT 一方域名 + 侧信道 → CHAIN |
+| `google` | Google 地区域名、YouTube 视频 CDN、Antigravity、Gmail、Gemini、Workspace、Cloud 和 Google IP → CHAIN |
 | `cn-direct` | B 站等国内常用 + `GEOSITE,CN` / `GEOIP,CN` → DIRECT |
 | `MATCH` | → **HOP1**（其余境外走机场） |
 
@@ -261,7 +264,7 @@ uv run python -m chain_builder parse-hop2 "proxy.ipdeep.com:7085:user:pass"
 
 | 预设 | 说明 |
 |------|------|
-| `default` / `ai-strict` | 含侧信道，防漏优先（默认） |
+| `ai-strict` | Anthropic / OpenAI 一方域名和侧信道走第二跳 |
 | `ai-minimal` | 仅 AI 一方域名走第二跳，不劫持 GCS / Sentry 等 |
 | `full-chain` | 固定第一跳；全部 `MATCH→CHAIN`，不嵌入 TUN；Verge 里切全局 / 开 TUN / 选 CHAIN |
 | `full-chain-auto` | 第一跳从生成时的机场节点中定期测速自动选择，第二跳固定；其余全链设置同上 |
@@ -290,15 +293,15 @@ uv run python -m chain_builder plugins
 
 下面的 `dialer-proxy`、`respect-rules`、sniffer 和 GLOBAL 行为针对默认 mihomo 输出；CFW 使用上一节说明的 relay 与 DoH 隧道，进程/嗅探覆盖和 UDP 能力不同。
 
-### 默认分流下的「AI 路径」防漏
+### 默认分流的链式流量防漏
 
-对命中 CHAIN 的流量（Claude / OpenAI 等）：
+命中 CHAIN 的流量包括 Claude、OpenAI 和 Google。
 
 1. 第二跳节点带 `dialer-proxy: <第一跳>`，必须经机场再连落地  
 2. `CHAIN` 组为 `fallback: [第二跳, REJECT]` —— 第一跳或第二跳不可用时**直接拒绝**，不回落 DIRECT、不裸奔第一跳  
 3. 相关域名 DNS 使用 `#CHAIN`，并开启 `dns.respect-rules`  
-4. sniffer `force-domain` 覆盖主要 AI 域名，减少纯 IP / 嗅探绕过  
-5. 进程规则兜底（如 `claude.exe` / `ChatGPT.exe`）  
+4. sniffer `force-domain` 覆盖主要服务域名
+5. 进程规则覆盖 `claude.exe`、`ChatGPT.exe` 和 `Antigravity.exe` 等客户端
 6. 生成前断言 CHAIN 形态；验证阶段会注入不可达第二跳，若仍能拿到公网 IP 则拒绝写出  
 
 **含义**：Claude / ChatGPT 业务在链路异常时宁可断连，也不应露出你家宽带 IP 或机场出口 IP。

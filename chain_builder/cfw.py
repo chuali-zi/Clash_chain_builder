@@ -62,35 +62,42 @@ def filter_compatible_nodes(nodes: list[dict]) -> tuple[list[dict], list[str]]:
 
 
 @lru_cache(maxsize=32)
-def load_geosite(tag: str) -> list[str]:
-    """Fetch readable domain snapshots at generation time; exported YAML is self-contained."""
+def _load_geo_payload(kind: str, tag: str) -> list[str]:
+    """Fetch readable snapshots at generation time; exported YAML is self-contained."""
     tag = tag.lower()
+    label = f"{kind.upper()},{tag}"
     if not re.fullmatch(r"[a-z0-9_-]+", tag):
-        raise ValueError(f"CFW 无法展开 GEOSITE 标签: {tag}")
-    cache = Path(__file__).resolve().parents[1] / ".cache" / "cfw-geosite" / f"{tag}.yaml"
+        raise ValueError(f"CFW 无法展开 {label}")
+    cache = Path(__file__).resolve().parents[1] / ".cache" / f"cfw-{kind}" / f"{tag}.yaml"
     content = None
     if cache.exists() and time.time() - cache.stat().st_mtime < 86400:
         content = cache.read_text(encoding="utf-8")
     if content is None:
-        url = f"https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/{tag}.yaml"
+        url = f"https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/{kind}/{tag}.yaml"
         try:
             response = requests.get(url, timeout=30)
             response.raise_for_status()
             content = response.text
         except requests.RequestException as exc:
             if not cache.exists():
-                raise RuntimeError(f"CFW 展开 GEOSITE,{tag} 失败: {exc}") from exc
-            warnings.warn(f"GEOSITE,{tag} 下载失败，使用本地缓存", stacklevel=2)
+                raise RuntimeError(f"CFW 展开 {label} 失败: {exc}") from exc
+            warnings.warn(f"{label} 下载失败，使用本地缓存", stacklevel=2)
             content = cache.read_text(encoding="utf-8")
-        data = yaml.safe_load(content)
-        if not isinstance(data, dict) or not isinstance(data.get("payload"), list) or not data["payload"]:
-            raise ValueError(f"GEOSITE,{tag} 域名列表无效")
+    data = yaml.safe_load(content)
+    payload = data.get("payload") if isinstance(data, dict) else None
+    if not isinstance(payload, list) or not payload or any(not isinstance(entry, str) for entry in payload):
+        raise ValueError(f"{label} 规则列表无效")
+    if kind == "geoip":
+        for entry in payload:
+            ipaddress.ip_network(entry)
+    if not cache.exists() or time.time() - cache.stat().st_mtime >= 86400:
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(content, encoding="utf-8")
-    payload = yaml.safe_load(content)["payload"]
-    if any(not isinstance(domain, str) for domain in payload):
-        raise ValueError(f"GEOSITE,{tag} 含无效域名条目")
     return payload
+
+
+def load_geosite(tag: str) -> list[str]:
+    return _load_geo_payload("geosite", tag.lower())
 
 
 def domain_rule(domain: str, policy: str) -> str:
@@ -123,6 +130,12 @@ def convert_rules(rules: list[str]) -> list[str]:
             converted.extend(domain_rule(domain, policy) for domain in load_geosite(fields[1]))
         elif kind == "GEOIP" and fields[1].lower() == "private":
             converted.extend(r.replace(",DIRECT", f",{policy}") for r in PRIVATE_RULES if r.startswith("IP-CIDR"))
+        elif kind == "GEOIP" and fields[1].lower() == "google":
+            # Premium's bundled Country.mmdb has no Google category.
+            suffix = ",no-resolve" if fields[-1] == "no-resolve" else ""
+            for cidr in _load_geo_payload("geoip", "google"):
+                ip_kind = "IP-CIDR6" if ":" in cidr else "IP-CIDR"
+                converted.append(f"{ip_kind},{cidr},{policy}{suffix}")
         elif kind in SUPPORTED_RULES:
             converted.append(rule)
         else:

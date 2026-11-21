@@ -1,0 +1,108 @@
+id: google
+name: Google / YouTube / Antigravity → HOP2
+version: 1
+target: hop2
+priority: 300
+description: >
+  Google 搜索、Gmail、YouTube、Antigravity、Gemini、Workspace、Google Cloud、
+  Firebase 和 Android / Google Play 等服务经第二跳。覆盖登录、API、静态资源、
+  视频 CDN 以及仅提供目标 IP 的连接。
+sources:
+  - https://github.com/MetaCubeX/meta-rules-dat
+  - https://antigravity.google/docs/enterprise/
+  - https://support.google.com/a/users/answer/2622308
+  - https://developers.google.com/speed/public-dns/docs/using
+
+rules:
+  # Antigravity 桌面端与 CLI
+  - PROCESS-NAME,Antigravity.exe
+  - PROCESS-NAME,Antigravity
+  - PROCESS-NAME,agy.exe
+  - PROCESS-NAME,agy
+
+  # Google 和 YouTube 的地区域名、独立服务域名和 CDN
+  - GEOSITE,google
+  - GEOSITE,youtube
+
+  # 主要域名显式覆盖，补充旧版 geosite 数据
+  - DOMAIN-SUFFIX,google.com
+  - DOMAIN-SUFFIX,google.cn
+  - DOMAIN-SUFFIX,google.dev
+  - DOMAIN-SUFFIX,google
+  - DOMAIN-SUFFIX,goog
+  - DOMAIN-SUFFIX,gmail.com
+  - DOMAIN-SUFFIX,googlemail.com
+  - DOMAIN-SUFFIX,googleapis.com
+  - DOMAIN-SUFFIX,googleusercontent.com
+  - DOMAIN-SUFFIX,gstatic.com
+  - DOMAIN-SUFFIX,ggpht.com
+  - DOMAIN-SUFFIX,youtube.com
+  - DOMAIN-SUFFIX,youtu.be
+  - DOMAIN-SUFFIX,youtube-nocookie.com
+  - DOMAIN-SUFFIX,googlevideo.com
+  - DOMAIN-SUFFIX,ytimg.com
+  - DOMAIN-SUFFIX,deepmind.com
+  - DOMAIN-SUFFIX,ai.studio
+  - DOMAIN-SUFFIX,android.com
+  - DOMAIN-SUFFIX,appspot.com
+  - DOMAIN-SUFFIX,run.app
+  - DOMAIN-SUFFIX,pkg.dev
+  - DOMAIN-SUFFIX,cloudfunctions.net
+  - DOMAIN-SUFFIX,firebaseapp.com
+  - DOMAIN-SUFFIX,firebaseio.com
+  - DOMAIN-SUFFIX,firebasedatabase.app
+  - DOMAIN-SUFFIX,firebasestorage.app
+  - DOMAIN-SUFFIX,web.app
+
+  # Google Public DNS 与纯 IP 连接，不为 IP 规则触发额外 DNS 查询
+  - IP-CIDR,8.8.8.8/32,no-resolve
+  - IP-CIDR,8.8.4.4/32,no-resolve
+  - IP-CIDR6,2001:4860:4860::8888/128,no-resolve
+  - IP-CIDR6,2001:4860:4860::8844/128,no-resolve
+  - GEOIP,GOOGLE,no-resolve
+
+dns_policy_keys:
+  - geosite:google
+  - geosite:youtube
+  - +.google.com
+  - +.google.cn
+  - +.google.dev
+  - +.google
+  - +.goog
+  - +.gmail.com
+  - +.googlemail.com
+  - +.googleapis.com
+  - +.googleusercontent.com
+  - +.gstatic.com
+  - +.ggpht.com
+  - +.youtube.com
+  - +.youtu.be
+  - +.youtube-nocookie.com
+  - +.googlevideo.com
+  - +.ytimg.com
+  - +.deepmind.com
+  - +.ai.studio
+  - +.android.com
+  - +.appspot.com
+  - +.run.app
+  - +.pkg.dev
+  - +.cloudfunctions.net
+  - +.firebaseapp.com
+  - +.firebaseio.com
+  - +.firebasedatabase.app
+  - +.firebasestorage.app
+  - +.web.app
+
+sniffer_force_domain:
+  - +.google.com
+  - +.google.cn
+  - +.google.dev
+  - +.google
+  - +.goog
+  - +.gmail.com
+  - +.googleapis.com
+  - +.googleusercontent.com
+  - +.gstatic.com
+  - +.youtube.com
+  - +.googlevideo.com
+  - +.ytimg.com

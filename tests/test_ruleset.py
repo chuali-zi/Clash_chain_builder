@@ -54,7 +54,7 @@ def test_adhoc_packs():
 
 
 def test_resolve_and_build_default():
-    rs, plugins, label = resolve_rules_source("default")
+    rs, plugins, label = resolve_rules_source(None)
     assert rs is not None
     assert plugins is None
     assert label.startswith("preset:")
@@ -85,6 +85,20 @@ def test_resolve_and_build_default():
     assert chain["proxies"][-1] == "REJECT"
     assert any("anthropic.com" in r and r.endswith(",CHAIN") for r in cfg["rules"])
     assert any("bilibili.com" in r and ",DIRECT" in r for r in cfg["rules"])
+    google_rules = (
+        "PROCESS-NAME,Antigravity.exe,CHAIN",
+        "GEOSITE,google,CHAIN",
+        "GEOSITE,youtube,CHAIN",
+        "DOMAIN-SUFFIX,google.cn,CHAIN",
+        "DOMAIN-SUFFIX,gmail.com,CHAIN",
+        "DOMAIN-SUFFIX,googlevideo.com,CHAIN",
+        "DOMAIN-SUFFIX,run.app,CHAIN",
+        "GEOIP,GOOGLE,CHAIN,no-resolve",
+    )
+    assert max(cfg["rules"].index(rule) for rule in google_rules) < cfg["rules"].index("GEOSITE,CN,DIRECT")
+    for key in ("geosite:google", "geosite:youtube", "+.google.cn", "+.google", "+.goog", "+.googleapis.com"):
+        resolvers = cfg["dns"]["nameserver-policy"][key]
+        assert resolvers and all("#CHAIN" in resolver for resolver in resolvers)
     msg = validate_config_file(cfg)
     assert "successful" in msg.lower() or msg.startswith("skip")
 

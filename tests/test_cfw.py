@@ -28,8 +28,13 @@ def domain_snapshots(monkeypatch):
     monkeypatch.setattr(cfw, "load_geosite", lambda tag: {
         "anthropic": ["+.claude.ai", "+.anthropic.com"],
         "openai": ["+.openai.com", "openaiassets.blob.core.windows.net"],
-        "apple-cn": ["apps.apple.com"], "cn": ["+.cn", "+.qq.com"],
+        "google": ["+.google.co.jp", "ai.google.dev"],
+        "youtube": ["+.youtube.jp", "+.ytimg.com"],
+        "apple-cn": ["apps.apple.com"], "cn": ["+.cn", "+.qq.com", "+.google.cn"],
     }[tag.lower()])
+    monkeypatch.setattr(cfw, "_load_geo_payload", lambda kind, tag: {
+        ("geoip", "google"): ["142.250.0.0/15", "2607:f8b0::/32"],
+    }[(kind, tag)])
 
 
 def config(preset="default", **kwargs):
@@ -37,7 +42,7 @@ def config(preset="default", **kwargs):
     return build_chain_config(NODES[0], HOP2, plugins, ruleset=ruleset, target="cfw", **kwargs)
 
 
-def test_default_preserves_split_and_expands_ai_dns(domain_snapshots):
+def test_default_preserves_split_and_expands_dns(domain_snapshots):
     with pytest.warns(UserWarning, match="进程通配符"):
         cfg = config()
     groups = {g["name"]: g for g in cfg["proxy-groups"]}
@@ -46,10 +51,17 @@ def test_default_preserves_split_and_expands_ai_dns(domain_snapshots):
     assert cfg["rules"][-1] == "MATCH,HOP1"
     assert "DOMAIN-SUFFIX,claude.ai,CHAIN" in cfg["rules"]
     assert "DOMAIN-SUFFIX,qq.com,DIRECT" in cfg["rules"]
+    assert cfg["rules"].index("DOMAIN-SUFFIX,google.cn,CHAIN") < cfg["rules"].index("DOMAIN-SUFFIX,google.cn,DIRECT")
+    assert "DOMAIN-SUFFIX,google.co.jp,CHAIN" in cfg["rules"]
+    assert "DOMAIN-SUFFIX,youtube.jp,CHAIN" in cfg["rules"]
+    assert "IP-CIDR,142.250.0.0/15,CHAIN,no-resolve" in cfg["rules"]
+    assert "IP-CIDR6,2607:f8b0::/32,CHAIN,no-resolve" in cfg["rules"]
+    assert "GEOIP,GOOGLE,CHAIN,no-resolve" not in cfg["rules"]
     assert not any(r.startswith(("GEOSITE,", "PROCESS-NAME-WILDCARD,", "PROCESS-PATH-REGEX,")) for r in cfg["rules"])
     policy = cfg["dns"]["nameserver-policy"]
     assert all(isinstance(v, str) for v in policy.values())
     assert policy["+.claude.ai"] == "https://1.1.1.1:10554/dns-query"
+    assert policy["+.google.co.jp"] == policy["+.youtube.jp"] == policy["+.googleapis.com"] == policy["+.claude.ai"]
     assert policy["a.example.com"] == cfw.DIRECT_DOH
     assert not any(k.startswith("geosite:") for k in policy)
     assert "dialer-proxy" not in cfg["proxies"][0]

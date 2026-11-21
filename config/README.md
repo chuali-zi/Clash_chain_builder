@@ -15,8 +15,9 @@ config/
     anthropic-sidechannel.yaml  # Claude 侧信道（GCS/Datadog/…）→ HOP2（防漏）
     openai.yaml             # OpenAI/ChatGPT 一方域名 → HOP2
     openai-sidechannel.yaml # OpenAI 侧信道 → HOP2
+    google.yaml             # Google、YouTube、Antigravity、Gmail 等 → HOP2
   presets/                  # 组合预设
-    default.yaml            # 推荐默认：AI→HOP2，国内→DIRECT，其余→HOP1
+    default.yaml            # AI 和 Google→HOP2，国内→DIRECT，其余→HOP1
     full-chain.yaml         # 全部 MATCH→CHAIN，无分流；Verge 里切全局/开 TUN/选 CHAIN
     full-chain-auto.yaml    # 全链；第一跳由 mihomo 对机场节点定期测速自动选取
 ```
@@ -46,8 +47,9 @@ rules:
 1. **private-direct** — 内网绝不走代理  
 2. **anthropic + anthropic-sidechannel** — Claude 相关（含官方文档要求的侧信道）强制 HOP2  
 3. **openai + openai-sidechannel** — ChatGPT/OpenAI 强制 HOP2  
-4. **cn-direct** — 国内常用（B 站等）+ `GEOSITE,CN` / `GEOIP,CN` → DIRECT  
-5. **MATCH → hop1** — 其余境外默认走机场第一跳  
+4. **google** 匹配 Google、YouTube、Antigravity、Gmail 等服务的域名和 Google IP，经 HOP2。`google.cn` 也匹配此包。
+5. **cn-direct** 将 B 站等国内常用服务及命中 `GEOSITE,CN` / `GEOIP,CN` 的流量直连。
+6. **MATCH → hop1** 将其余流量送往第一跳机场。
 
 ## 使用
 

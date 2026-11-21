@@ -6,7 +6,7 @@ priority: 100
 description: >
   Bilibili 生态、BAT、支付、流媒体、国产 AI 等高频域名直连，
   并以 GEOSITE,CN / GEOIP,CN 兜底。priority 低于 HOP2 包，
-  确保 Anthropic/OpenAI 不会被 CN 规则抢走。
+  让默认预设里的 Anthropic、OpenAI、Google 先命中 HOP2。
 sources:
   - blackmatrix7 BiliBili / China / ChinaMedia / AliPay / WeChat / DouYin
   - Loyalsoldier GEOSITE,CN / GEOIP,CN
@@ -381,7 +381,7 @@ dns_policy_keys: []
 sniffer_force_domain: []
 
 notes: |
-  不含 TikTok 国际（tiktok.com）、Google、Telegram 等，这些应走 HOP1。
+  默认预设下，Google 命中 google 包走 HOP2，TikTok 国际和 Telegram 走 HOP1。
   不含 hoyoverse.com / hoyolab.com（国际服）。
   长尾域名依赖 GEOSITE,CN；若需更全可后续加 rule-provider 引用
   blackmatrix7 China_Domain。
